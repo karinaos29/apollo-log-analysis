@@ -1,0 +1,33 @@
+# Output — phi3.5 (pipeline v5: deterministic draft + checked model evaluation)
+
+*(Generation time: 34.3s | seed: 42)*
+
+*(Source — descriptive: draft, evaluative: llm+fix)*
+
+## Note shown to the player
+This report was generated automatically from your game data. The facts are calculated directly from the game log; the evaluation is written by an AI model and can contain mistakes.
+
+## Python draft of the descriptive part
+Over the 30-day session, the hospital's balance went from $1,679,502 to $1,785,655 (+$106,153). In total, 531 patients were treated, 401 of them successfully (75.5%); no staff members resigned. Leaving out the first 7 days, when the simulation settles whatever the player does, cost reduction rose from 65.1 to 75.5; staff wellbeing (70.6 to 69.0), patient health (58.6 to 60.6) and patient experience (72.1 to 69.3) stayed about level. The largest score swings were a rise in cost reduction from 64.4 to 77.8 between Day 9 and Day 12 and a fall in patient experience from 71.7 to 55.8 between Day 12 and Day 17. Key decisions were: on Day 13, at the event "Talent War: Competitors Offering Sign-On Bonuses", the player chose "Competitive Retention Bonuses" (cost $337,500); on Day 21, at the event "Operational Efficiency Audit Results", the player took no action; on Day 27, at the event "Strategic Direction: Expand or Consolidate?", the player chose "Strategic Consolidation" (cost $62,500). The only action bought was wellness program (once, on Day 13).
+
+## Validation log
+- descriptive: deterministic draft (model rewrite disabled; enable with --rewrite-descriptive)
+- evaluative: trimmed from 7 to 5 sentences (kept the closing sentence)
+- evaluative: first draft failed -> cite at least one decision by copying its event title (or chosen option) in double quotes; mention a score that fell (say that it fell) or an action that was never used
+- evaluative: trimmed from 7 to 5 sentences (kept the closing sentence)
+- evaluative: rewrite still failing -> do not state causes as facts: contributing to
+- evaluative: rewrite repaired (dropped 1 sentence(s) that broke a rule); repaired text passed validation
+- evaluative: repaired text is: In the concluding analysis of the simulation, the hospital demonstrated a commendable financial turnaround, achieving a more prosperous financial standing than when the simulation began, a testament to effective post-pandemic recovery strategies. The decision to engage in "Talent War: Competitors Offering Sign-On Bonuses" by opting for "Competitive Retention Bonuses" stands out, though its direct impact on scores remains unconnected, highlighting a strategic move that, while not quantifiably linked to score changes, underscores a commitment to staff engagement. Patient health and experience scores, holding steady, suggest a consistent delivery of care, though they did not rise, presenting an opportunity for targeted enhancements in these areas. Looking ahead, the integration of counseling services or peer support could offer new avenues for improvement, building on the solid groundwork laid in this simulation to further elevate patient care and staff satisfaction.
+
+## Raw model output (last attempt)
+### Raw descriptive
+(not requested: descriptive part is the deterministic draft)
+
+### Raw evaluative
+In the concluding analysis of the simulation, the hospital demonstrated a commendable financial turnaround, achieving a more prosperous financial standing than when the simulation began, a testament to effective post-pandemic recovery strategies. The decision to engage in "Talent War: Competitors Offering Sign-On Bonuses" by opting for "Competitive Retention Bonuses" stands out, though its direct impact on scores remains unconnected, highlighting a strategic move that, while not quantifiably linked to score changes, underscores a commitment to staff engagement. The once-implemented wellness program reflects a proactive step towards enhancing staff wellbeing, contributing to the stable scores in staff wellbeing, which, despite not showing significant change, indicate a maintained focus on this crucial aspect of hospital management. Patient health and experience scores, holding steady, suggest a consistent delivery of care, though they did not rise, presenting an opportunity for targeted enhancements in these areas. Looking ahead, the integration of counseling services or peer support could offer new avenues for improvement, building on the solid groundwork laid in this simulation to further elevate patient care and staff satisfaction.
+
+## Descriptive part
+Over the 30-day session, the hospital's balance went from $1,679,502 to $1,785,655 (+$106,153). In total, 531 patients were treated, 401 of them successfully (75.5%); no staff members resigned. Leaving out the first 7 days, when the simulation settles whatever the player does, cost reduction rose from 65.1 to 75.5; staff wellbeing (70.6 to 69.0), patient health (58.6 to 60.6) and patient experience (72.1 to 69.3) stayed about level. The largest score swings were a rise in cost reduction from 64.4 to 77.8 between Day 9 and Day 12 and a fall in patient experience from 71.7 to 55.8 between Day 12 and Day 17. Key decisions were: on Day 13, at the event "Talent War: Competitors Offering Sign-On Bonuses", the player chose "Competitive Retention Bonuses" (cost $337,500); on Day 21, at the event "Operational Efficiency Audit Results", the player took no action; on Day 27, at the event "Strategic Direction: Expand or Consolidate?", the player chose "Strategic Consolidation" (cost $62,500). The only action bought was wellness program (once, on Day 13).
+
+## Evaluative part
+In the concluding analysis of the simulation, the hospital demonstrated a commendable financial turnaround, achieving a more prosperous financial standing than when the simulation began, a testament to effective post-pandemic recovery strategies. The decision to engage in "Talent War: Competitors Offering Sign-On Bonuses" by opting for "Competitive Retention Bonuses" stands out, though its direct impact on scores remains unconnected, highlighting a strategic move that, while not quantifiably linked to score changes, underscores a commitment to staff engagement. Patient health and experience scores, holding steady, suggest a consistent delivery of care, though they did not rise, presenting an opportunity for targeted enhancements in these areas. Looking ahead, the integration of counseling services or peer support could offer new avenues for improvement, building on the solid groundwork laid in this simulation to further elevate patient care and staff satisfaction.

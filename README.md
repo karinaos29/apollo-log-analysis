@@ -30,40 +30,50 @@ ollama pull phi3.5
 ```bash
 # one report
 ./venv/bin/python3 scripts/run_hybrid_generation.py data/tutorial/apollo_player-Karina-2026-08-30T20-38-57.json phi3.5 /tmp/report
-# all five test logs (canonical seed 42 -> experiments/v4/)
-./venv/bin/python3 scripts/batch_hybrid.py
+# all five test logs (seed 42)
+./venv/bin/python3 scripts/batch_hybrid.py --out experiments/v5
 # repeat runs with other seeds
-./venv/bin/python3 scripts/batch_hybrid.py --seeds 1 2 3 --out experiments/v4/repeats
+./venv/bin/python3 scripts/batch_hybrid.py --seeds 1 2 3 --out experiments/v5/repeats
 ```
 
 Each output file contains the final report (`## Descriptive part`, `## Evaluative part`) plus the Python draft,
 the validation log and the model's raw text, so every report can be traced.
 
-## How the current pipeline (v4) works
+## How the current pipeline (v5) works
+
+Works for short games (21-60 days) and year-long games (364 days, e.g. the platform's workshop sessions).
 
 ```
-session log (JSON) -> context_card.py      compute facts: balances, patients, four scores, swings, decisions
-                   -> report_draft.py      Python writes the DESCRIPTIVE part (facts correct by construction)
+session log (JSON) -> context_card.py      compute facts after the warm-up (first 7 days, or 5% of the game):
+                                           money and debt, patients, staff, four scores, swings, decisions, actions
+                   -> evidence_labels.py   for each decision: did any score change in a way that can be tied to it?
+                   -> report_draft.py      Python writes the DESCRIPTIVE part (facts correct by construction;
+                                           long games in weeks, swings on weekly averages)
                    -> run_hybrid_generation.py
-                        model writes the EVALUATIVE part from a digit-free fact list
-                        -> checks: no digits, real event names, hedged causality, 3-5 sentences
-                        -> one rewrite if it fails -> deterministic template if it still fails
+                        model writes the EVALUATIVE part from a short fact list with the evidence per decision
+                        -> checks: no digits outside quoted names, real names, a decision linked to a score only
+                           where the evidence allows it, no praise for a score that fell, debt mentioned
+                           and no garbled words
+                        -> one rewrite if it fails; if only the decision title or the fallen score is missing,
+                           one fixed sentence is added for it; otherwise the deterministic template
+                        -> a note to the player that the evaluation is AI-written and can contain mistakes
 ```
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `scripts/context_card.py` | computes the session facts from a log (used by v3 and v4) |
-| `scripts/report_draft.py` | v4 descriptive text, evaluative checks and fallback template |
-| `scripts/run_hybrid_generation.py` | v4 runner for one log (`--seed N`, optional `--rewrite-descriptive`) |
-| `scripts/batch_hybrid.py` | v4 runner for all logs, with repeat seeds |
+| `scripts/context_card.py` | computes the session facts from a log, with the warm-up cut |
+| `scripts/report_draft.py` | descriptive text, evaluative checks and fallback template |
+| `scripts/run_hybrid_generation.py` | runner for one log (`--seed N`, optional `--rewrite-descriptive`) |
+| `scripts/batch_hybrid.py` | runner for the five test logs, with repeat seeds |
 | `scripts/llm_client.py` | Ollama client and fixed decoding settings |
-| `scripts/evidence_labels.py` | before/after evidence labels: may a decision be linked to a score change? (reads the platform's digest code read-only) |
+| `scripts/evidence_labels.py` | before/after evidence labels: may a decision be linked to a score change? (can also load the platform's digest code read-only for reviews) |
 | `scripts/score_outputs.py`, `scripts/batch_score.py` | automatic scores (see `docs/EVALUATION_CRITERIA_v2.md`) |
 | `scripts/legacy/` | v2 and v3 pipelines, kept to reproduce those experiments |
 | `data/` | session logs (5 single-player logs + 1 multi-player export, not used yet) |
-| `experiments/v1` … `v4` | outputs and comparison write-ups per pipeline version |
+| `experiments/v1` … `v5` | outputs and comparison write-ups per pipeline version |
+| `experiments/stockholm/` | year-long workshop games: review of the platform's feedback, our v4 (as-is) and v5 outputs |
 | `experiments/v4/REVIEW.md` | reading of the final and repeat outputs, with reports flagged for supervisor revision |
 | `experiments/stockholm/REVIEW.md` | hand review of the platform's own AI feedback (Stockholm workshop), with evidence labels |
 | `experiments/v4/BASELINE_COMPARISON.md` | our reports side by side with the platform's current summaries, plus financial-figure questions |
@@ -80,6 +90,7 @@ Scores below are from the current scorer applied to all versions (see `experimen
 | [v2](experiments/v2/COMPARISON.md) | compact table + day-thirds prompt | Phi-3.5 only | factual accuracy up (0.77 -> 0.93); 60-day logs still ignore mandatory facts |
 | [v3](experiments/v3/COMPARISON.md) | Python-computed context card, 2-step chain, validation + retry | Phi-3.5 only | groundedness 0.15 -> 0.34, all figures correct, 4-score coverage 1.00; some invented/scrambled details remain |
 | [v4](experiments/v4/COMPARISON.md) | Python-written description + model-written evaluation checked by strict rules | Phi-3.5 only | groundedness 0.71, factual accuracy 0.99, 1 model call (~27 s); description is deterministic, model evaluation accepted in 5 of 5 runs |
+| [v5](experiments/v5/COMPARISON.md) | v4 + warm-up cut, weeks for long games, evidence labels per decision, stricter checks and a fix-up step | Phi-3.5 only | works on 364-day games: correct description; model evaluation in 42 of 42 runs (24 after the fix-up), no template fallback |
 
 The automatic scores mostly confirm that the facts are right; whether the evaluations are good is
 judged by reading them (`experiments/v4/REVIEW.md`).
