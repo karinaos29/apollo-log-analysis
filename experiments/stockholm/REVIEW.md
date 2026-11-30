@@ -121,7 +121,22 @@ Run as it stands, with no changes for year-long games. Outputs: `experiments/sto
 - Allow digits inside quoted names that match a real event or option.
 - Never suggest firing as a "next step".
 
-## 7. Reproduce
+## 7. Our pipeline v5 on the same 9 games
+
+All three fixes from §6 are in, plus evidence labels in the model's input and stricter checks. Full write-up:
+[`experiments/v5/COMPARISON.md`](../v5/COMPARISON.md). Outputs: `experiments/stockholm/v5/` (seed 42) and
+`experiments/stockholm/v5/repeats/` (seeds 1, 2).
+
+- **Description (Python):**
+  - correct for all 9 games: money, debt (start week, days in debt, ended in debt), patients, staff;
+  - scores after the 18-day warm-up, with changes under 4 points called "about level";
+  - weekly-average swings, all 4 forced decisions, most-used actions.
+- **Evaluation (model):** model text in all 27 runs (11 as written, 16 after the fix-up step, 0 template).
+  - No run praises a score that fell or leaves out debt.
+  - Almost all runs say the decisions are not linked to score changes, where the platform's feedback gave a cause for 14 of 14 turning points.
+  - Remaining issues (implied links through general actions, a repeated "not directly linked" phrase, uneven paragraphs after the fix-up) are listed in §3 of the comparison.
+
+## 8. Reproduce
 
 ```bash
 ./venv/bin/python3 scripts/evidence_labels.py <host export>.json --player 0 --unusual

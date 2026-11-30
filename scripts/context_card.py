@@ -12,6 +12,7 @@ Usage:
     python context_card.py path/to/log.json
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -25,8 +26,13 @@ AXES = [
 
 EPISODE_THRESHOLD = 8   # cumulative one-direction move that counts as a notable swing
 TOP_EPISODES = 3
-SKIP_STARTUP_DAYS = 3   # Days 0-2 reflect initial simulation calibration/admissions, not player actions
 FOLLOW_UP_DAYS = 7
+# Warm-up: the simulation settles during the first days whatever the player does, so trends,
+# lowest/highest points and swings start after it. Same rule as the platform
+# (healthcare-wargame-main/backend/ai_feedback/digest.py, warmup_days): 7 days for 30, 18 for 364.
+WARMUP_MIN_DAYS = 7
+WARMUP_FRACTION = 0.05
+LONG_GAME_DAYS = 60     # longer games are described in weeks instead of days
 NON_STRATEGIC_ACTION_PREFIXES = ("unlock_",)
 OPINION_WORDS = ("excellent", "impressive", "poor", "disappointing", "great", "strong", "effective", "effectively",
                  "commendable", "robust", "remarkable", "outstanding", "praiseworthy", "success of")
@@ -46,14 +52,23 @@ def _readable(solution_id: str) -> str:
     return solution_id.replace("_", " ")
 
 
-def _swing_episodes(series: list) -> list:
-    """Monotone runs whose cumulative move is >= EPISODE_THRESHOLD.
+def warmup_days(days_planned: int) -> int:
+    return max(WARMUP_MIN_DAYS, round(WARMUP_FRACTION * int(days_planned or 0)))
 
-    Returns (magnitude, start_day, end_day). Same definition the scorer uses,
-    so the days on the card are the days a reader would call notable.
+
+def week(day: int) -> int:
+    """Game week of a day (days 1-7 are week 1), as the platform counts them."""
+    return max(1, math.ceil(int(day) / 7))
+
+
+def _swing_episodes(series: list, skip: int) -> list:
+    """Monotone runs whose cumulative move is >= EPISODE_THRESHOLD, starting after day `skip`.
+
+    Returns (magnitude, start_index, end_index); the index is the day when the
+    daily rows start at day 0 with no gaps.
     """
     out = []
-    i = max(1, SKIP_STARTUP_DAYS + 1)
+    i = max(1, skip + 1)
     while i < len(series):
         direction = 1 if series[i] > series[i - 1] else -1 if series[i] < series[i - 1] else 0
         if direction == 0:
@@ -78,6 +93,8 @@ def compute_facts(json_path: str) -> dict:
     final = data.get("final_metrics", {})
     meta = data.get("simulation_metadata", {})
     last_day = daily[-1]["day"]
+    planned = int(meta.get("simulation_days") or last_day)
+    warmup = warmup_days(planned) if warmup_days(planned) < last_day else 0
 
     start_balance = daily[0]["finance_remaining"]
     end_balance = final.get("final_finance", daily[-1]["finance_remaining"])
@@ -88,24 +105,55 @@ def compute_facts(json_path: str) -> dict:
     axes = {}
     for key, label in AXES:
         series = [row[key] for row in daily]
-        lo = min(range(len(series)), key=lambda d: series[d])
-        hi = max(range(len(series)), key=lambda d: series[d])
+        after = [i for i, row in enumerate(daily) if row["day"] > warmup] or list(range(len(daily)))
+        lo = min(after, key=lambda i: series[i])
+        hi = max(after, key=lambda i: series[i])
         axes[key] = {
-            "label": label, "start": series[0], "end": series[-1],
+            "label": label,
+            "start": series[after[0]], "start_day": daily[after[0]]["day"],   # first day after the warm-up
+            "end": series[-1], "day0": series[0],
             "lowest": (series[lo], daily[lo]["day"]), "highest": (series[hi], daily[hi]["day"]),
             "series": series,
         }
 
     episodes = []
+    long_game = planned > LONG_GAME_DAYS
     for key, label in AXES:
-        for mag, s, e in _swing_episodes(axes[key]["series"]):
-            episodes.append({
-                "axis": label, "magnitude": mag,
-                "start_day": daily[s]["day"], "end_day": daily[e]["day"],
-                "from": axes[key]["series"][s], "to": axes[key]["series"][e],
-            })
+        if long_game:
+            # Year-long games: daily values are noisy (single-day collapses to 0 happen), so swings are
+            # found on weekly averages after the warm-up and reported as such.
+            by_week = {}
+            for row in daily:
+                # only full weeks after the warm-up, so no weekly average mixes in warm-up days
+                if 7 * week(row["day"]) - 6 > warmup and row.get(key) is not None:
+                    by_week.setdefault(week(row["day"]), []).append(row[key])
+            weeks_sorted = sorted(by_week)
+            weekly = [sum(by_week[w]) / len(by_week[w]) for w in weeks_sorted]
+            for mag, s, e in _swing_episodes(weekly, 0):
+                episodes.append({
+                    "axis": label, "magnitude": mag, "weekly": True,
+                    "start_day": 7 * weeks_sorted[s] - 6, "end_day": 7 * weeks_sorted[e],
+                    "from": weekly[s], "to": weekly[e],
+                })
+        else:
+            for mag, s, e in _swing_episodes(axes[key]["series"], warmup):
+                episodes.append({
+                    "axis": label, "magnitude": mag,
+                    "start_day": daily[s]["day"], "end_day": daily[e]["day"],
+                    "from": axes[key]["series"][s], "to": axes[key]["series"][e],
+                })
     episodes.sort(key=lambda x: -x["magnitude"])
     episodes = sorted(episodes[:TOP_EPISODES], key=lambda x: x["end_day"])
+
+    debt_periods, start = [], None
+    for row in daily:
+        if row.get("in_debt") and start is None:
+            start = row["day"]
+        elif not row.get("in_debt") and start is not None:
+            debt_periods.append((start, row["day"] - 1))
+            start = None
+    if start is not None:
+        debt_periods.append((start, last_day))
 
     decisions = []
     for ev in data.get("events", {}).get("event_history", []):
@@ -140,26 +188,33 @@ def compute_facts(json_path: str) -> dict:
         })
     decisions.sort(key=lambda d: d["day"])
 
-    used, unused = [], []
+    used, unused, action_counts = [], [], []
     for name, occ in final.get("actions_taken", {}).items():
         if name.startswith(NON_STRATEGIC_ACTION_PREFIXES):
             continue
         if occ:
-            days = [str(o.get("purchase_day")) for o in occ if isinstance(o, dict) and o.get("purchase_day") is not None]
-            used.append(f"{_readable(name)} (day {', '.join(days)})" if days else _readable(name))
+            days = sorted(o.get("purchase_day") for o in occ if isinstance(o, dict) and o.get("purchase_day") is not None)
+            used.append(f"{_readable(name)} (day {', '.join(map(str, days))})" if days else _readable(name))
+            action_counts.append({"name": _readable(name), "count": len(occ),
+                                  "first_day": days[0] if days else None, "last_day": days[-1] if days else None})
         else:
             unused.append(_readable(name))
+    action_counts.sort(key=lambda a: (-a["count"], a["first_day"] if a["first_day"] is not None else 10**6))
 
     return {
         "scenario": data.get("player_metadata", {}).get("scenario", {}).get("scenario_name", "unknown"),
-        "last_day": last_day, "completed": meta.get("is_completed"),
+        "last_day": last_day, "planned_days": planned, "completed": meta.get("is_completed"),
+        "warmup_days": warmup, "long_game": long_game,
         "start_balance": start_balance, "end_balance": end_balance,
+        "debt_periods": debt_periods, "days_in_debt": final.get("days_in_debt", 0),
+        "ended_in_debt": bool(final.get("ended_in_debt") or daily[-1].get("in_debt")),
         "treated": treated, "ok": ok, "failed": final.get("patients_treated_unsuccessfully", 0),
         "success_pct": round(100 * ok / treated, 1) if treated else None,
         "resignations": final.get("staff_resignations", 0),
+        "staff_start": daily[0].get("staff_count"), "staff_end": daily[-1].get("staff_count"),
         "overall_score": data.get("performance", {}).get("score"),
         "axes": axes, "episodes": episodes, "decisions": decisions,
-        "actions_used": used, "actions_unused": unused,
+        "actions_used": used, "actions_unused": unused, "action_counts": action_counts,
     }
 
 
@@ -249,7 +304,10 @@ def clean_generation(text: str, truncated: bool = False):
 
 
 def _sentences(text: str) -> list:
-    return [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
+    # a sentence can also end inside a closing quote: ...Program." Next sentence
+    # ... and only before a capital letter or a quote, so a title such as "Expand or Consolidate?" followed by
+    # "event" does not end the sentence
+    return [s for s in re.split(r"(?:(?<=[.!?])|(?<=[.!?][\"\u201d']))\s+(?=[A-Z\"\u201c])", text.strip()) if s]
 
 
 def validate_part(facts: dict, card: str, text: str, kind: str) -> list:

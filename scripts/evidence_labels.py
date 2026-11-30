@@ -27,8 +27,10 @@ decision is the only recorded decision or action in front of an unusual change.
 
 Works on both export shapes: a single player (our 21-60-day logs) and a host
 export with players_data (the platform's 364-day sessions). The warm-up length
-and the week numbering are taken from the platform's own code
-(healthcare-wargame-main/backend/ai_feedback), loaded read-only.
+and the week numbering follow the platform's rule (context_card.warmup_days and
+context_card.week), so the pipeline does not need the platform's code. For
+review work, load_platform_module() can still load the platform's own digest code
+read-only from healthcare-wargame-main/ when that folder is present.
 
 Usage:
     python scripts/evidence_labels.py <export.json> [--player N] [--unusual]
@@ -38,6 +40,8 @@ import json
 import sys
 import types
 from pathlib import Path
+
+from context_card import warmup_days, week  # noqa: F401  (re-exported for callers)
 
 ROOT = Path(__file__).resolve().parent.parent
 PLATFORM_FEEDBACK = ROOT / "healthcare-wargame-main" / "backend" / "ai_feedback"
@@ -50,7 +54,7 @@ NOISE_MULTIPLE = 3.0  # a change must be at least 3x the typical (median) window
 ALREADY = 0.5       # "already moving" = the before-window moved at least half the threshold the same way
 
 
-def _load_platform_module(name: str):
+def load_platform_module(name: str):
     """Load one module from the platform's ai_feedback folder without importing its package
     (which needs Redis, httpx and PyYAML) and without writing bytecode into that folder."""
     sys.dont_write_bytecode = True
@@ -67,15 +71,14 @@ def _load_platform_module(name: str):
     return module
 
 
-_digest = _load_platform_module("digest")
-_trends = _load_platform_module("trends")
-warmup_days = _digest.warmup_days
-week = _trends.week
-
-
 def window_days(days_planned: int) -> int:
     """7 days for short games, 14 for a year (the platform's swing window for long games)."""
     return max(7, min(14, days_planned // 10))
+
+
+def player_evidence_by_day(player: dict) -> dict:
+    """{day: moment-with-scores} for event decisions only (what the report's decision list needs)."""
+    return {m["day"]: m for m in evidence(player)["moments"] if m["kind"] == "decision"}
 
 
 def players(path: Path):

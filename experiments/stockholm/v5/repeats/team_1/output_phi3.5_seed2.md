@@ -1,0 +1,33 @@
+# Output — phi3.5 (pipeline v5: deterministic draft + checked model evaluation)
+
+*(Generation time: 31.5s | seed: 2)*
+
+*(Source — descriptive: draft, evaluative: llm+fix)*
+
+## Note shown to the player
+This report was generated automatically from your game data. The facts are calculated directly from the game log; the evaluation is written by an AI model and can contain mistakes.
+
+## Python draft of the descriptive part
+The hospital's balance moved from $1,398,597 to $1,163,277 (-$235,320) during the 52-week simulation. Of the 7,838 patients treated, 6,343 were treated successfully (80.9%); 8 staff members resigned, and staff numbers went from 30 to 28. After an 18-day settling-in period that the player cannot influence, patient health fell from 84.8 to 63.0, patient experience fell from 98.8 to 43.6 and cost reduction fell from 77.1 to 71.6; staff wellbeing (69.4 to 70.7) stayed about level. Notable score swings included a fall in weekly average patient experience from 99.2 to 41.3 between week 17 and week 21 and a rise in weekly average patient experience from 41.3 to 100.0 between week 21 and week 25. The player's decisions included: in week 7, at the event "Nurses Hand In Their Notice", the player chose "Counter-Offer: +10% Pay for All Nurses"; in week 16, at the event "Nurses Complain About Call-Ins", the player chose "Hire a Newly Qualified Nurse" (cost $20,000); in week 23, at the event "Nurses' Union Demands a 15% Raise", the player chose "Offer 8% Instead"; in week 43, at the event "More Nurses Are Leaving", the player chose "Offer Career Development Paths" (cost $70,000). The most-used actions were continuing professional education (5 times, between week 2 and week 41), hire nurse (3 times, between week 9 and week 27) and emergency nurse (3 times, between week 9 and week 27).
+
+## Validation log
+- descriptive: deterministic draft (model rewrite disabled; enable with --rewrite-descriptive)
+- evaluative: trimmed from 6 to 5 sentences (kept the closing sentence)
+- evaluative: first draft failed -> cite at least one decision by copying its event title (or chosen option) in double quotes
+- evaluative: trimmed from 8 to 5 sentences (kept the closing sentence)
+- evaluative: rewrite still failing -> do not praise patient health: it fell after the settling-in period
+- evaluative: rewrite repaired (dropped 1 sentence(s) that broke a rule); repaired text passed validation
+- evaluative: repaired text is: The player's dedication to professional growth, as evidenced by their repeated engagement in "Continuing Professional Education," and the decision to "Hire a Newly Qualified Nurse" when faced with "Nurses Complain About Call-Ins," showcases a strong commitment to maintaining a skilled nursing staff. However, these actions did not translate into improved scores for patient health or patient experience, which declined during the game. This outcome suggests that while the player recognized and acted upon immediate staffing concerns, additional measures might be necessary to directly enhance patient care. The choice to "Offer Career Development Paths" further underscores the player's attempt to address staff retention, a critical factor in patient outcomes, though its impact on scores remains unconnected.
+
+## Raw model output (last attempt)
+### Raw descriptive
+(not requested: descriptive part is the deterministic draft)
+
+### Raw evaluative
+The player's dedication to professional growth, as evidenced by their repeated engagement in "Continuing Professional Education," and the decision to "Hire a Newly Qualified Nurse" when faced with "Nurses Complain About Call-Ins," showcases a strong commitment to maintaining a skilled nursing staff. However, these actions did not translate into improved scores for patient health or patient experience, which declined during the game. This outcome suggests that while the player recognized and acted upon immediate staffing concerns, additional measures might be necessary to directly enhance patient care. The choice to "Offer Career Development Paths" further underscores the player's attempt to address staff retention, a critical factor in patient outcomes, though its impact on scores remains unconnected. Looking ahead, the player can build on this foundation by exploring more comprehensive solutions that directly target patient health and experience, using the insights gained from this simulation as a stepping stone for future success.
+
+## Descriptive part
+The hospital's balance moved from $1,398,597 to $1,163,277 (-$235,320) during the 52-week simulation. Of the 7,838 patients treated, 6,343 were treated successfully (80.9%); 8 staff members resigned, and staff numbers went from 30 to 28. After an 18-day settling-in period that the player cannot influence, patient health fell from 84.8 to 63.0, patient experience fell from 98.8 to 43.6 and cost reduction fell from 77.1 to 71.6; staff wellbeing (69.4 to 70.7) stayed about level. Notable score swings included a fall in weekly average patient experience from 99.2 to 41.3 between week 17 and week 21 and a rise in weekly average patient experience from 41.3 to 100.0 between week 21 and week 25. The player's decisions included: in week 7, at the event "Nurses Hand In Their Notice", the player chose "Counter-Offer: +10% Pay for All Nurses"; in week 16, at the event "Nurses Complain About Call-Ins", the player chose "Hire a Newly Qualified Nurse" (cost $20,000); in week 23, at the event "Nurses' Union Demands a 15% Raise", the player chose "Offer 8% Instead"; in week 43, at the event "More Nurses Are Leaving", the player chose "Offer Career Development Paths" (cost $70,000). The most-used actions were continuing professional education (5 times, between week 2 and week 41), hire nurse (3 times, between week 9 and week 27) and emergency nurse (3 times, between week 9 and week 27).
+
+## Evaluative part
+The player's dedication to professional growth, as evidenced by their repeated engagement in "Continuing Professional Education," and the decision to "Hire a Newly Qualified Nurse" when faced with "Nurses Complain About Call-Ins," showcases a strong commitment to maintaining a skilled nursing staff. However, these actions did not translate into improved scores for patient health or patient experience, which declined during the game. This outcome suggests that while the player recognized and acted upon immediate staffing concerns, additional measures might be necessary to directly enhance patient care. The choice to "Offer Career Development Paths" further underscores the player's attempt to address staff retention, a critical factor in patient outcomes, though its impact on scores remains unconnected.

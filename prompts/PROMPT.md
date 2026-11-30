@@ -114,7 +114,59 @@ mixed.
 
 ---
 
-## Pipeline v4 (current): deterministic facts + constrained model text
+## Pipeline v5 (current): year-long games, warm-up cut, evidence labels
+
+Same split as v4 (Python writes the description, the model writes only the evaluation), changed after
+running both pipelines on the 364-day Stockholm workshop games:
+
+- **Warm-up cut.** Score trends start after the first 7 days, or 5% of the game (18 days for a year), the
+  platform's own rule. The description says so: "Leaving out the first N days, when the simulation settles
+  whatever the player does, …". A score that moved less than 4 points is described as "stayed about level",
+  in both the description and the evaluation.
+- **Long games** (over 60 days) are described in weeks; swings are found on weekly averages of the full weeks
+  after the warm-up, because year-long daily values are noisy.
+- **New facts** in the description: debt (when it started, whether the game ended in debt), staff numbers,
+  and the three most-used actions. All forced decisions are listed when there are at most four.
+- **Evaluation prompt** (`TASK_EVALUATIVE` in `scripts/run_hybrid_generation.py`): the digit-free fact list
+  now says which scores rose, fell or stayed level after the warm-up, whether the hospital was in debt, the
+  most-used actions, and for each decision what the data shows afterwards (from `evidence_labels.py`):
+  either "no score change can be tied to it" or the score changes a link is allowed for. Rules given to the
+  model:
+  - no digits except inside quoted event or option names;
+  - cite at least one decision by its exact title;
+  - do not say or suggest that a decision changed a score, not even with "may have", unless the decision
+    list allows it, and then only as "happened at the same time";
+  - praise only scores that rose;
+  - say that the hospital ended in debt when it did;
+  - one paragraph, end with a forward-looking sentence.
+
+  The two required items are spelled out for the specific game under "Your paragraph must contain:", e.g.
+  `at least one event title copied exactly in double quotes, for example "Nurses Hand In Their Notice"` and
+  `the name of a score that fell: patient health or patient experience`. Phi-3.5 often skipped them when
+  they were only stated as general rules.
+- **Checks** (`validate_evaluative` in `scripts/report_draft.py`) enforce the same rules, plus:
+  - a sentence that names a decision (in quotes, or paraphrased with most of the words of its option or title)
+    may not put a score next to a movement word ("coincided with a decrease in patient experience") unless the
+    evidence allows that link; a sentence that *denies* a link ("did not directly influence the scores") is fine;
+  - a sentence that names no decision may not state a cause without hedging ("led to", "a direct reflection of",
+    "leading to", …);
+  - a score that fell may not be called stable, steady or unchanged, and a score that rose may not be said to fall;
+  - a spelling check against the system word list (`/usr/share/dict/words`), which catches Phi-3.5's garbled
+    words such as "underscs" and "wellbe".
+  "In the APOLLO2028 Business Game, …" openers are removed before checking.
+- **When a check fails:** one rewrite. If it still fails, `repair_evaluative` tries to keep the model's text:
+  it drops the sentences that break a rule (and a following sentence that refers back to them, such as
+  "Despite these obstacles …"), then adds one fixed, digit-free sentence for each required item that is still
+  missing (a fallen score, the debt, a decision title). At least two model sentences must remain and at most
+  two may be dropped; a leftover "Additionally," at the start is removed. The output
+  file marks this as `llm+fix` and logs the repaired text. Only if that fails is the deterministic template
+  used (it never suggests firing, decommissioning or policy switches, and it mentions debt).
+- **Player note** in every report: the facts come from the log, the evaluation is AI-written and can
+  contain mistakes.
+
+---
+
+## Pipeline v4 (previous): deterministic facts + constrained model text
 
 Placeholder prompting and model rewriting of the factual text both failed with Phi-3.5
 (see `experiments/v4/COMPARISON.md`), so the roles are split:
